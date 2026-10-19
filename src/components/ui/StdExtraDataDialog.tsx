@@ -13,6 +13,8 @@ type Props = {
     section: string;
     setShowStdExtraDataDialog: (val: boolean) => void;
     subjects: string[];
+    useForReportCards: boolean;
+    setGenerateReportCards: (val: boolean) => void;
 };
 
 type StudentExtraData = {
@@ -31,11 +33,14 @@ export default function StdExtraDataDialog({
     classId,
     section,
     setShowStdExtraDataDialog,
-    subjects
+    subjects,
+    useForReportCards,
+    setGenerateReportCards
 }: Props) {
     const [studentsData, setStudentsData] = useState<StudentAllData[]>([]);
     const [loading, setLoading] = useState(false);
     const [saving, setSaving] = useState(false);
+    const [schoolReopenDate, setSchoolReopenDate] = useState("");
 
     const [extraData, setExtraData] = useState<
         Record<string, StudentExtraData>
@@ -50,20 +55,38 @@ export default function StdExtraDataDialog({
         setLoading(true);
 
         try {
-            const res = await fetch(
-                `${process.env.NEXT_PUBLIC_BACKEND_URL}/getStudentsByClassData.php`,
-                {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify({
-                        session: sessionId,
-                        class: classId,
-                        section: section
-                    })
-                }
-            );
+            let res;
+            if (useForReportCards) {
+                res = await fetch(
+                    `${process.env.NEXT_PUBLIC_BACKEND_URL}/getStudentsByClass.php`,
+                    {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({
+                            session: sessionId,
+                            class: classId
+                        })
+                    }
+                );
+            }
+            else {
+                res = await fetch(
+                    `${process.env.NEXT_PUBLIC_BACKEND_URL}/getStudentsByClassData.php`,
+                    {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({
+                            session: sessionId,
+                            class: classId,
+                            section: section
+                        })
+                    }
+                );
+            }
 
             const data = await res.json();
 
@@ -94,6 +117,7 @@ export default function StdExtraDataDialog({
 
     const handleClose = () => {
         setShowStdExtraDataDialog(false);
+        if (useForReportCards) setGenerateReportCards(false);
     };
 
     const handleChange = (
@@ -141,8 +165,56 @@ export default function StdExtraDataDialog({
         }
     };
 
+    useEffect(() => {
+        console.log("Subjects - " + subjects);
+    }, [subjects])
+
+    const generateReportCards = async () => {
+        setSaving(true);
+        try {
+            const res = await fetch('/api/reportCard', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    sessionId: sessionId,
+                    classId: classId,
+                    extraData: extraData,
+                    students: studentsData,
+                    schoolReopenDate: schoolReopenDate
+                }),
+            });
+
+            if (!res.ok) {
+                const err = await res.json();
+                toast.error(err.error || "Failed to generate report cards");
+                return;
+            }
+
+            const blob = await res.blob();
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `report-cards-${classId}-${sessionId}.pdf`;
+            a.click();
+            URL.revokeObjectURL(url);
+            toast.success("Report cards downloaded!");
+        }
+        catch (err) {
+            console.error(err);
+            toast.error("Some error occurred!");
+        }
+        finally {
+            setSaving(false);
+        }
+    }
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+
+        if (useForReportCards) {
+            generateReportCards();
+            return;
+        }
 
         setSaving(true);
 
@@ -213,8 +285,8 @@ export default function StdExtraDataDialog({
 
     const currentStudentIndex = expandedStudent
         ? studentsData.findIndex(
-              (student) => student.sId === expandedStudent
-          )
+            (student) => student.sId === expandedStudent
+        )
         : -1;
 
     const currentStudent =
@@ -254,6 +326,24 @@ export default function StdExtraDataDialog({
                             </div>
                         ) : (
                             <div className="mt-6 flex flex-col min-h-0">
+                                {useForReportCards && (
+                                    <div className="mb-5 max-w-xs">
+                                        <label
+                                            htmlFor="schoolReopenDate"
+                                            className="block text-sm font-medium text-gray-700 mb-1"
+                                        >
+                                            School Re-open Date
+                                        </label>
+                                        <input
+                                            id="schoolReopenDate"
+                                            type="date"
+                                            value={schoolReopenDate}
+                                            onChange={(e) => setSchoolReopenDate(e.target.value)}
+                                            className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                                        />
+                                    </div>
+                                )}
+
                                 {/* Student selector */}
                                 <div className="flex items-center justify-between mb-4">
                                     <div>
@@ -273,7 +363,7 @@ export default function StdExtraDataDialog({
                                 </div>
 
                                 {/* Student Cards */}
-                                <div className="w-full max-h-[500px] overflow-y-auto pr-1">
+                                <div className="w-full max-h-[200px] sm:max-h-[400px] overflow-y-auto pr-1">
                                     <div className="space-y-3">
                                         {studentsData.map(
                                             (student, index) => {
@@ -298,19 +388,17 @@ export default function StdExtraDataDialog({
                                                                         : student.sId
                                                                 )
                                                             }
-                                                            className={`w-full flex items-center justify-between px-5 py-4 transition-colors ${
-                                                                isExpanded
-                                                                    ? "bg-purple-50"
-                                                                    : "bg-gray-50 hover:bg-gray-100"
-                                                            }`}
+                                                            className={`w-full flex items-center justify-between px-5 py-4 transition-colors ${isExpanded
+                                                                ? "bg-purple-50"
+                                                                : "bg-gray-50 hover:bg-gray-100"
+                                                                }`}
                                                         >
                                                             <div className="flex items-center gap-4">
                                                                 <div
-                                                                    className={`w-9 h-9 rounded-full flex items-center justify-center font-semibold ${
-                                                                        isExpanded
-                                                                            ? "bg-purple-600 text-white"
-                                                                            : "bg-purple-100 text-purple-700"
-                                                                    }`}
+                                                                    className={`w-9 h-9 rounded-full flex items-center justify-center font-semibold ${isExpanded
+                                                                        ? "bg-purple-600 text-white"
+                                                                        : "bg-purple-100 text-purple-700"
+                                                                        }`}
                                                                 >
                                                                     {index +
                                                                         1}
@@ -533,7 +621,7 @@ export default function StdExtraDataDialog({
                                                                 </div>
 
                                                                 {/* Navigation */}
-                                                                <div className="flex items-center justify-between mt-6 pt-5 border-t border-gray-200">
+                                                                <div className="flex flex-col sm:flex-row gap-2 items-center justify-between mt-6 pt-5 border-t border-gray-200">
                                                                     <button
                                                                         type="button"
                                                                         onClick={
@@ -569,10 +657,10 @@ export default function StdExtraDataDialog({
                                                                         }
                                                                         disabled={
                                                                             currentStudentIndex ===
-                                                                                -1 ||
+                                                                            -1 ||
                                                                             currentStudentIndex >=
-                                                                                studentsData.length -
-                                                                                    1
+                                                                            studentsData.length -
+                                                                            1
                                                                         }
                                                                         className="flex items-center gap-2 px-4 py-2 rounded-lg bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                                                                     >
@@ -596,7 +684,7 @@ export default function StdExtraDataDialog({
                         )}
 
                         {/* Footer */}
-                        <div className="mt-6 flex justify-end gap-3">
+                        <div className="mt-6 flex flex-col sm:flex-row justify-end gap-3">
                             <Button
                                 type="button"
                                 text="Cancel"
@@ -610,12 +698,12 @@ export default function StdExtraDataDialog({
                                     text={
                                         saving
                                             ? "Generating..."
-                                            : "Generate Term Sheet"
+                                            : useForReportCards ? "Generate Report Cards" : "Generate Term Sheet"
                                     }
                                     icon={
                                         <ListPlus size={16} />
                                     }
-                                    onClick={() => {}}
+                                    onClick={() => { }}
                                     setGreen
                                 />
                             )}

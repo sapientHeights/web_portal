@@ -111,7 +111,8 @@ export default function Exams() {
     const [deleteAllExams, setDeleteAllExams] = useState(false);
 
     const { subjects, isLoading: subjectsLoading } = useSubjects(newExamData.classId);
-    const [classForReport, setClassForReport] = useState('');
+    // const [classForReport, setClassForReport] = useState('');
+    const [generateReportCards, setGenerateReportCards] = useState(false);
 
     const { sections, isLoading: sectionsLoading } = useSections(newExamData.classId);
     const [sectionForMarksEntry, setSectionForMarksEntry] = useState('');
@@ -126,7 +127,6 @@ export default function Exams() {
 
     const [showStdExtraDataDialog, setShowStdExtraDataDialog] = useState(false);
     const [examFormatForMarksEntry, setExamFormatForMarksEntry] = useState<"Single" | "Multiple">("Multiple");
-    const [termSheetData, setTermSheetData] = useState<StudentTermSheet[]>([]);
 
     const goBack = () => {
         setPageLoading(true);
@@ -192,13 +192,12 @@ export default function Exams() {
             setNewExamData(initialExamData);
             setActiveSession();
         } else if (category === 'reportGen') {
-            if (newExamData.sessionId === '' && classForReport === '') {
+            if (newExamData.sessionId === '' && newExamData.classId === '') {
                 if (showToast) toast.error("Nothing to clear!");
                 return;
             }
             setNewExamData(initialExamData);
             setActiveSession();
-            setClassForReport('');
         } else if (category === 'submitMarks') {
             if (newExamData.sessionId === '' && newExamData.classId === '' && sectionForMarksEntry === '' && subjectForMarksEntry === '') {
                 if (showToast) toast.error("Nothing to clear!");
@@ -504,35 +503,14 @@ export default function Exams() {
                 }
             }
             else if (category === 'reportGen') {
-                if (!newExamData.sessionId || !classForReport) {
+                if (!newExamData.sessionId || !newExamData.classId) {
                     toast.error("Please select a session and class");
                     setPageLoading(false);
                     return;
                 }
 
-                const res = await fetch('/api/reportCard', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        sessionId: newExamData.sessionId,
-                        classId: classForReport,
-                    }),
-                });
-
-                if (!res.ok) {
-                    const err = await res.json();
-                    toast.error(err.error || "Failed to generate report cards");
-                    return;
-                }
-
-                const blob = await res.blob();
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = `report-cards-${classForReport}-${newExamData.sessionId}.pdf`;
-                a.click();
-                URL.revokeObjectURL(url);
-                toast.success("Report cards downloaded!");
+                setShowStdExtraDataDialog(true);
+                setGenerateReportCards(true);
             }
             else if (category === 'submitMarks') {
                 getFilteredExamsData();
@@ -673,7 +651,7 @@ export default function Exams() {
                     <Button icon={<NotebookPen />} text="Submit Marks" onClick={() => handleCategoryClick('submitMarks')} setGreen={category === 'submitMarks'} />
                     <Button icon={<Dices />} text="Marks Analysis" onClick={() => handleCategoryClick('analysis')} setGreen={category === 'analysis'} />
                     <Button icon={<FileSpreadsheet />} text="Term Sheet Generation" onClick={() => handleCategoryClick('termSheet')} setGreen={category === 'termSheet'} />
-                    {/* <Button icon={<ScrollText />} text="Report Generation" onClick={() => handleCategoryClick('reportGen')} setGreen={category === 'reportGen'} /> */}
+                    <Button icon={<ScrollText />} text="Report Generation" onClick={() => handleCategoryClick('reportGen')} setGreen={category === 'reportGen'} />
                 </div>
             </div>
 
@@ -682,15 +660,15 @@ export default function Exams() {
                     <FormSection title={category === 'add' ? `Enter Exam Details` : category === 'view' ? 'View Exams' : category === 'analysis' ? 'Analyze Marks' : category === 'reportGen' ? 'Generate Report Cards' : category === 'submitMarks' ? 'Enter Marks' : 'Term Sheet Generation'} icon={category === 'add' ? <BadgePlus /> : category === 'view' ? <BookOpenCheck /> : category === 'analysis' ? <SquareSigma /> : category === 'reportGen' ? <FileText /> : category === 'submitMarks' ? <SquarePercent /> : <FileBox />} margin={true}>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-10 mb-5">
                             <SelectField label="Session" name="sessionId" value={newExamData.sessionId} onChange={handleChange} options={sessions} required />
-                            {(category === 'add' || category === 'submitMarks' || category === 'termSheet') && (
+                            {(category === 'add' || category === 'submitMarks' || category === 'termSheet' || category === 'reportGen') && (
                                 <SelectField label="Class" name="classId" value={newExamData.classId} onChange={handleChange} options={classes} required />
                             )}
                             {category === 'add' && (
                                 <SelectField label="Term" name="term" value={newExamData.term} onChange={handleChange} options={TERM_OPTIONS} required />
                             )}
-                            {category === 'reportGen' && (
+                            {/* {category === 'reportGen' && (
                                 <SelectField label="Class" name="class" value={classForReport} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setClassForReport(e.target.value)} options={classes} required />
-                            )}
+                            )} */}
                             {category === 'submitMarks' && (
                                 <>
                                     <div className="md:col-span-2">
@@ -1062,6 +1040,8 @@ export default function Exams() {
                     section={sectionForTermSheet}
                     setShowStdExtraDataDialog={setShowStdExtraDataDialog}
                     subjects={subjects}
+                    useForReportCards={generateReportCards}
+                    setGenerateReportCards={setGenerateReportCards}
                 />
             )}
         </div>
