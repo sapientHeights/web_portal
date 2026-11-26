@@ -29,7 +29,7 @@ export default function ShowClassesFee({classesFee, setLoading, fetchClassFees} 
             {classesFee && classesFee.length === 0 ? (
                 <NoDataSection />
             ) : (
-                <FormSection title="All Admins" icon={<Receipt />} margin={false} >
+                <FormSection title="Class Fee" icon={<Receipt />} margin={false} >
                     <div className="w-full max-h-[400px] overflow-y-auto overflow-x-auto rounded-lg shadow-sm border border-gray-200 bg-white">
                         <table className="min-w-[600px] w-full text-sm text-left text-gray-700">
                             <thead className="bg-gray-100 sticky top-0 z-10 text-xs uppercase text-gray-600 tracking-wider text-center">
