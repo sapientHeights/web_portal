@@ -28,13 +28,16 @@ type UserData = {
 export default function Settings() {
     const { user } = useUser();
     const router = useRouter();
-    const [category, setCategory] = useState('admins');
+    
     const [admins, setAdmins] = useState<UserData[] | null>(null);
 
     const [classesFee, setClassesFee] = useState<ClassFeeData[] | null>(null);
     const [teachers, setTeachers] = useState<TeacherAllData[] | null>(null);
 
     const [loading, setLoading] = useState(true);
+
+    const isSuperAdmin = user?.role === 'SA';
+    const [category, setCategory] = useState(isSuperAdmin ? 'admins' : 'fees');
 
     const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
 
@@ -148,8 +151,8 @@ export default function Settings() {
             <Header title='Sapient Heights' info='Manage all the settings for Sapient Heights' />
 
             <div className="max-w-6xl mx-auto bg-gray-50 rounded-4xl shadow-xl p-6 md:p-10 mb-10">
-                <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-                    <Button icon={<ShieldUser />} text="Add or Remove Admins" onClick={() => handleCategoryClick('admins')} setGreen={category === 'admins'} />
+                <div className={`grid grid-cols-1 ${isSuperAdmin ? 'md:grid-cols-5' : 'md:grid-cols-4'} gap-4`}>
+                    {isSuperAdmin && <Button icon={<ShieldUser />} text="Add or Remove Admins" onClick={() => handleCategoryClick('admins')} setGreen={category === 'admins'} />}
                     <Button icon={<Receipt />} text="Class Fee" onClick={() => handleCategoryClick('fees')} setGreen={category === 'fees'} />
                     <Button icon={<UserRoundCog />} text="Allot Teachers" onClick={() => handleCategoryClick('teachers')} setGreen={category === 'teachers'} />
                     <Button icon={<FileUser />} text="Assign Class Incharge" onClick={() => handleCategoryClick('incharges')} setGreen={category === 'incharges'} />
@@ -157,7 +160,7 @@ export default function Settings() {
                 </div>
             </div>
 
-            {category === 'admins' && (
+            {isSuperAdmin && category === 'admins' && (
                 <ShowAdmins admins={admins} fetchAdmins={fetchAdmins} setLoading={setLoading} />
             )}
 

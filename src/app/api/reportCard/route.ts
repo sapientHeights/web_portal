@@ -155,8 +155,8 @@ async function fetchPhotoDataUrl(url: string): Promise<string> {
       // 80px box printed at ~2x for sharpness
       const resized = await sharp(input)
         .rotate() // respect phone EXIF orientation
-        .resize(200, 200, { fit: "cover", position: "top" })
-        .jpeg({ quality: 80 })
+        .resize(250, 300, { fit: "cover", position: "top" })
+        .jpeg({ quality: 85 })
         .toBuffer();
 
       return `data:image/jpeg;base64,${resized.toString("base64")}`;
@@ -622,8 +622,8 @@ function buildReportCardHTML(
                       ? `
                         <img
                           src="${student.photoUrl}"
-                          width="80"
-                          height="80"
+                          width="100"
+                          height="115"
                           style="object-fit:cover;"
                           onerror="this.style.display='none'"
                         />
@@ -1274,8 +1274,8 @@ function buildReportCardHTML(
   }
 
   .photo-box {
-    width: 80px;
-    height: 80px;
+    width: 100px;
+    height: 115px;
 
     border: 1px solid #c9925a;
 
@@ -1306,6 +1306,7 @@ function buildReportCardHTML(
     display: block;
     max-width: 100%;
     max-height: 100%;
+    object-fit: cover;
   }
 
   .field-row {
@@ -1604,7 +1605,7 @@ function buildReportCardHTML(
      ───────────────────────────────────────────────────────────── */
 
   .footer-block {
-    margin-top: 10px;
+    margin-top: auto;
 
     display: flex;
 

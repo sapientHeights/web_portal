@@ -6,7 +6,7 @@ import LoginForm from '@/components/ui/LoginForm';
 
 export default function LoginPage() {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-100 to-blue-200 flex items-center justify-center p-4 relative overflow-hidden">
+    <div className="min-h-screen bg-linear-to-br from-blue-100 to-blue-200 flex items-center justify-center p-4 relative overflow-hidden">
       {/* Background decorative elements */}
       <div className="absolute inset-0 overflow-hidden">
         <div className="absolute -top-10 -left-10 w-40 h-40 bg-blue-100/50 rounded-full blur-xl"></div>
@@ -23,9 +23,8 @@ export default function LoginPage() {
           <h1 className="text-3xl font-bold text-zinc-900 mb-2 drop-shadow-sm">Sapient Heights</h1>
           <p className="text-gray-500 text-sm">Sign in to your teacher account</p>
         </div>
-        
         {/* Main Login Card */}
-        <div className="bg-gradient-to-br from-blue-600 via-blue-700 to-purple-700 backdrop-blur-lg rounded-2xl shadow-2xl border border-blue-200/30 p-8">
+        <div className="bg-linear-to-br from-blue-600 via-blue-700 to-purple-700 backdrop-blur-lg rounded-2xl shadow-2xl border border-blue-200/30 p-8">
           {/* Login Form */}
           <LoginForm />
         </div>

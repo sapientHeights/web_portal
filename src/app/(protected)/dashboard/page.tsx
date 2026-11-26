@@ -21,7 +21,10 @@ export default function Dashboard() {
     const { user, refreshUser } = useUser();
     const [studentsCount, setStudentsCount] = useState(null);
     const [teachersCount, setTeachersCount] = useState(null);
+    const [countsLoading, setCountsLoading] = useState(true);
     const [pageLoading, setPageLoading] = useState(false);
+
+    const isAdmin = user?.role === 'A';
 
     useEffect(() => {
         if (user?.firstLogin === 1) {
@@ -29,32 +32,28 @@ export default function Dashboard() {
         }
     }, [user])
 
-    const fetchAllStudentsCount = async () => {
-        const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/getAllStudentsCount.php`, {
-            method: 'GET'
-        });
-        const data = await res.json();
-        if (!data.error) {
-            setStudentsCount(data.studentsCount);
-            return;
-        }
-    }
-
-    const fetchAllTeachersCount = async () => {
-        const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/getAllTeachersCount.php`, {
-            method: 'GET'
-        });
-        const data = await res.json();
-        if (!data.error) {
-            setTeachersCount(data.teachersCount);
-            return;
-        }
-    }
-
     useEffect(() => {
-        fetchAllStudentsCount();
-        fetchAllTeachersCount();
-    }, [])
+        const fetchDashboardCounts = async () => {
+            const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
+            try {
+                const [studentsRes, teachersRes] = await Promise.all([
+                    fetch(`${backendUrl}/getAllStudentsCount.php`),
+                    fetch(`${backendUrl}/getAllTeachersCount.php`)
+                ]);
+                const [studentsData, teachersData] = await Promise.all([
+                    studentsRes.json(),
+                    teachersRes.json()
+                ]);
+                if (!studentsData.error) setStudentsCount(studentsData.studentsCount);
+                if (!teachersData.error) setTeachersCount(teachersData.teachersCount);
+            } catch (err) {
+                console.error(err);
+            } finally {
+                setCountsLoading(false);
+            }
+        };
+        fetchDashboardCounts();
+    }, []);
 
     const navigateTo = (id: number) => {
         switch (id) {
@@ -118,7 +117,7 @@ export default function Dashboard() {
         }
     };
 
-    const isLoading = classesLoading || pageLoading;
+    const isLoading = classesLoading || pageLoading || countsLoading;
     if (isLoading) {
         return <FullPageLoader />
     }
@@ -156,7 +155,7 @@ export default function Dashboard() {
                 {/* Dashboard Cards */}
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-6xl mx-auto">
                     {dashboardCards.map((card, idx) => {
-                        if (user && user.role === 'A' && (card.id === 6 || card.id === 8 || card.id === 9)) return null;
+                        if (isAdmin && (card.id === 8)) return null;
                         return (
                             <div
                                 key={idx}
@@ -166,8 +165,8 @@ export default function Dashboard() {
                                 <div className="bg-white/20 border border-white/10 backdrop-blur-md w-14 h-14 flex items-center justify-center rounded-xl mb-5">
                                     <card.icon className='w-6 h-6 text-white' />
                                 </div>
-                                <h3 className="text-xl font-semibold mb-2">{card.title}</h3>
-                                <p className="text-sm opacity-90 leading-relaxed">{card.description}</p>
+                                <h3 className="text-xl font-semibold mb-2">{isAdmin && card.id === 9 ? 'Leaves Management' : card.title}</h3>
+                                <p className="text-sm opacity-90 leading-relaxed">{isAdmin && card.id === 9 ? 'Calculate the leaves for the employees' : card.description}</p>
                                 <div className="absolute inset-0 bg-white/10 opacity-0 group-hover:opacity-100 transition duration-300" />
                             </div>
                         );

@@ -39,10 +39,17 @@ export default function Salary() {
 
     const { user } = useUser();
 
-    const [category, setCategory] = useState('salary');
-
     const [basicSalaryData, setBasicSalaryData] = useState<BasicSalaryData[] | null>(null);
     const { sessions, isLoading: sessionsLoading, activeSession } = useSessions();
+
+    const isSuperAdmin = user?.role === 'SA';
+    const [category, setCategory] = useState(isSuperAdmin ? 'salary' : 'leavesData');
+
+    useEffect(() => {
+        if(isSuperAdmin){
+            getBasicSalaryData();
+        }
+    }, [])
 
     const goBack = () => {
         setPageLoading(true);
@@ -121,12 +128,6 @@ export default function Salary() {
         }
     }
 
-    useEffect(() => {
-        if (category === 'salary') {
-            getBasicSalaryData();
-        }
-    }, [])
-
     const handleCategoryClick = (category: string) => {
         if (category === 'salary') {
             getBasicSalaryData();
@@ -164,18 +165,18 @@ export default function Salary() {
             <Header title='Sapient Heights' info='Manage salary for Sapient Heights' />
 
             <div className="max-w-6xl mx-auto bg-gray-50 rounded-4xl shadow-xl p-6 md:p-10 mb-10">
-                <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-                    <Button icon={<IndianRupee />} text="Basic Salary Data" onClick={() => handleCategoryClick('salary')} setGreen={category === 'salary'} />
+                <div className={`grid grid-cols-1 ${isSuperAdmin ? 'md:grid-cols-5' : 'md:grid-cols-2'} gap-4`}>
+                    {isSuperAdmin && <Button icon={<IndianRupee />} text="Basic Salary Data" onClick={() => handleCategoryClick('salary')} setGreen={category === 'salary'} />}
                     <Button icon={<CalendarFold />} text="Leave Data" onClick={() => handleCategoryClick('leavesData')} setGreen={category === 'leavesData'} />
                     <Button icon={<FileClock />} text="Leave History" onClick={() => handleCategoryClick('leavesHistory')} setGreen={category === 'leavesHistory'} />
-                    <Button icon={<Sheet />} text="Sheet Analysis" onClick={() => handleCategoryClick('sheet')} setGreen={category === 'sheet'} />
-                    <Button icon={<BadgeIndianRupee />} text="Salary Data" onClick={() => handleCategoryClick('salaryData')} setGreen={category === 'salaryData'} />
+                    {isSuperAdmin && <Button icon={<Sheet />} text="Sheet Analysis" onClick={() => handleCategoryClick('sheet')} setGreen={category === 'sheet'} />}
+                    {isSuperAdmin && <Button icon={<BadgeIndianRupee />} text="Salary Data" onClick={() => handleCategoryClick('salaryData')} setGreen={category === 'salaryData'} />}
                 </div>
             </div>
 
-            {category === 'salary' && (
+            {isSuperAdmin && category === 'salary' && (
                 <div className="max-w-6xl mx-auto bg-gray-50 rounded-4xl shadow-xl p-6 mb-10">
-                    <form onSubmit={() => { }}>
+                    <form onSubmit={(e) => e.preventDefault()}>
                         <FormSection title="Basic Salary" icon={<Wallet />} margin={false}>
                             <div className="w-full max-h-[400px] overflow-y-auto overflow-x-auto rounded-lg shadow-sm border border-gray-200 bg-white mt-6">
                                 <table className="min-w-[600px] w-full text-sm text-left text-gray-700">
@@ -225,11 +226,11 @@ export default function Salary() {
                 <LeavesHistory sessions={sessions} activeSession={activeSession} />
             )}
 
-            {category === 'sheet' && (
+            {isSuperAdmin && category === 'sheet' && (
                 <SheetAnalysis basicSalaryData={basicSalaryData} />
             )}
 
-            {category === 'salaryData' && (
+            {isSuperAdmin && category === 'salaryData' && (
                 <SalaryData sessions={sessions} activeSession={activeSession} />
             )}
 

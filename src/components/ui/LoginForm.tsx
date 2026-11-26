@@ -40,13 +40,12 @@ export default function LoginForm() {
             }
             else {
                 toast.error("Invalid User");
+                setIsLoading(false);
             }
         }
         catch (e) {
             toast.error("Some error occurred!");
             console.error(e);
-        }
-        finally {
             setIsLoading(false);
         }
     }
@@ -91,6 +90,7 @@ export default function LoginForm() {
                         placeholder="Enter your email"
                         value={formData.email}
                         onChange={handleChange}
+                        disabled={isLoading}
                     />
                 </div>
             </div>
@@ -114,6 +114,7 @@ export default function LoginForm() {
                         placeholder="Enter your password"
                         value={formData.password}
                         onChange={handleChange}
+                        disabled={isLoading}
                     />
                     <button
                         type="button"
@@ -156,7 +157,7 @@ export default function LoginForm() {
             <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full flex justify-center py-3 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 transform hover:scale-[1.02] cursor-pointer"
+                className="w-full flex justify-center py-3 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-linear-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 transform hover:scale-[1.02] cursor-pointer"
             >
                 {isLoading ? (
                     <div className="flex items-center">
