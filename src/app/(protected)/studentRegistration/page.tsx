@@ -112,7 +112,10 @@ export default function StudentRegistration() {
 
         const dataToSend = new FormData();
         Object.keys(formData).forEach((key) => {
-            const value = formData[key as keyof StudentData];
+            let value = formData[key as keyof StudentData];
+            if(key === "gender"){
+                value = value === "male" ? 'm' : value === "female" ? 'f' : 'o';
+            }
             dataToSend.append(key, value);
         })
         Object.keys(documentsData).forEach((key) => {

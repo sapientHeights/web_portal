@@ -55,6 +55,7 @@ export default function TeacherRegistration() {
                 return;
             }
         }
+        
         setFormData(prev => ({ ...prev, [name]: value }));
     };
 
@@ -107,7 +108,10 @@ export default function TeacherRegistration() {
 
         const dataToSend = new FormData();
         Object.keys(formData).forEach((key) => {
-            const value = formData[key as keyof TeacherData];
+            let value = formData[key as keyof TeacherData];
+            if(key === "gender"){
+                value = value === "male" ? 'm' : value === "female" ? 'f' : 'o';
+            }
             dataToSend.append(key, value);
         })
         Object.keys(documentsData).forEach((key) => {

@@ -49,6 +49,8 @@ export default function UpdateTeacherData({ teacherData, setEdit, id, getData, c
     const updateTeacherData = async (e: React.FormEvent) => {
         e.preventDefault();
         setPageLoading(true);
+        tData.gender = tData.gender === "male" ? 'm' : tData.gender === "female" ? 'f' : 'o';
+
         try {
             const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/updateTeacherData.php`, {
                 method: 'POST',
