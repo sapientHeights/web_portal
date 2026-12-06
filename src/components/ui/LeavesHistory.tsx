@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import FormSection from "./FormSection";
-import { CirclePlus, List, ListPlus, SquareMousePointer, Table } from "lucide-react";
+import { CirclePlus, List, ListPlus, SquareMousePointer, Table, Trash } from "lucide-react";
 import SelectField from "./SelectField";
 import FormFooterActions from "./FormFooterActions";
 import toast from "react-hot-toast";
@@ -37,6 +37,7 @@ export default function LeavesHistory({ sessions, activeSession }: Props) {
         teacherName: '', empId: '', duration: 'FULL', halfSession: ''
     });
     const [leavesHistoryFound, setLeavesHistoryFound] = useState(false);
+    const [noHistoryData, setNoHistoryData] = useState(false);  // For Emp History
 
     const uniqueTeachers = Array.from(
         new Map(leavesHistory.map(item => [item.tId, item])).values()
@@ -104,6 +105,9 @@ export default function LeavesHistory({ sessions, activeSession }: Props) {
         if (action === 'view') {
             const filteredData = leavesHistory.filter(data => data.tId === empData.tId);
             setEmpLeavesHistory(filteredData);
+            if(filteredData[0].id === ""){
+                setNoHistoryData(true);
+            }
         }
         setShowDialog(true);
     }
@@ -146,6 +150,14 @@ export default function LeavesHistory({ sessions, activeSession }: Props) {
         }
     }
 
+    const handleCloseDialog = (action: string) => {
+        if(action === 'view'){
+            setEmpLeavesHistory([]);
+            setNoHistoryData(false);
+        }
+        setShowDialog(false);
+    }
+
     const handleNewDataChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
         const { name, value } = e.target;
         setNewLeaveHistory((prev) => ({
@@ -181,6 +193,38 @@ export default function LeavesHistory({ sessions, activeSession }: Props) {
     const getNumberOfDays = (leave: LeaveHistory): number | string => {
         if (leave.duration === 'HALF') return 0.5;
         return ((new Date(leave.endDate).getTime() - new Date(leave.startDate).getTime()) / (1000 * 60 * 60 * 24)) + 1;
+    }
+
+    const handleLeaveDelete = async (leaveHistory: LeaveHistory) => {
+        setShowDialog(false);
+        setLoading(true);
+
+        try{
+            const res = await fetch(`${backendUrl}/deleteEmpLeaveHistory.php`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    leaveData: leaveHistory
+                })
+            })
+            const data = await res.json();
+            if (data.error) {
+                toast.error("Some error occurred");
+                setShowDialog(true);
+            }
+            else {
+                toast.success("Leave Deleted Successfully")
+                getLeavesHistory();
+            }
+        }
+        catch (err) {
+            toast.error("Some error occurred");
+        }
+        finally {
+            setLoading(false);
+        }
     }
 
     return (
@@ -226,7 +270,8 @@ export default function LeavesHistory({ sessions, activeSession }: Props) {
                                             </td>
                                         </tr>
                                     ) : (
-                                        leavesHistory && uniqueTeachers.map((data, index) => (
+                                        <>
+                                        {leavesHistory && uniqueTeachers.map((data, index) => (
                                             <tr key={index} className="hover:bg-gray-50 transition-colors">
                                                 <td className="px-6 py-4">{index + 1}</td>
                                                 <td className="px-6 py-4">{data.tId}</td>
@@ -239,7 +284,16 @@ export default function LeavesHistory({ sessions, activeSession }: Props) {
                                                     </span>
                                                 </td>
                                             </tr>
-                                        ))
+                                        ))}
+
+                                        {!leavesHistoryFound && (
+                                            <tr>
+                                                <td colSpan={5} className="px-4 py-3">
+                                                    <NoDataSection />
+                                                </td>
+                                            </tr>
+                                        )}
+                                        </>
                                     )}
                                 </tbody>
                             </table>
@@ -252,7 +306,7 @@ export default function LeavesHistory({ sessions, activeSession }: Props) {
                     <div className="bg-white w-[90%] max-w-3xl rounded-2xl shadow-xl p-6 relative">
                         <button
                             className="absolute top-4 right-4 text-gray-500 cursor-pointer hover:text-red-700"
-                            onClick={() => setShowDialog(false)}
+                            onClick={() => handleCloseDialog(action)}
                         >
                             ✕
                         </button>
@@ -290,14 +344,14 @@ export default function LeavesHistory({ sessions, activeSession }: Props) {
                                         {empLeavesHistory[0].teacherName}
                                     </h2>
                                     <p className="text-sm text-gray-600">
-                                        Emp ID: {empLeavesHistory[0].empId}
+                                        Emp ID: {empLeavesHistory[0].tId}
                                     </p>
                                     <p className="text-sm text-gray-600">
-                                        Code: {empLeavesHistory[0].tId}
+                                        Code: {empLeavesHistory[0].empId}
                                     </p>
                                 </div>
 
-                                <div className="max-h-[300px] overflow-y-auto border rounded-lg">
+                                <div className="max-h-[300px] overflow-y-auto rounded-lg">
                                     <table className="w-full text-sm text-gray-700">
                                         <thead className="bg-gray-100 text-xs uppercase text-gray-600 sticky top-0">
                                             <tr className="text-center">
@@ -306,10 +360,11 @@ export default function LeavesHistory({ sessions, activeSession }: Props) {
                                                 <th className="px-4 py-3">Number of Days</th>
                                                 <th className="px-4 py-3">Type</th>
                                                 <th className="px-4 py-3">Duration</th>
+                                                <th className="px-4 py-3"></th>
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y text-center">
-                                            {leavesHistoryFound && empLeavesHistory.map((leave, idx) => (
+                                            {leavesHistoryFound && !noHistoryData && empLeavesHistory.map((leave, idx) => (
                                                 <tr key={idx}>
                                                     <td className="px-4 py-3">{leave.startDate}</td>
                                                     <td className="px-4 py-3">{leave.endDate}</td>
@@ -318,11 +373,14 @@ export default function LeavesHistory({ sessions, activeSession }: Props) {
                                                     <td className="px-4 py-3">
                                                         {leave.duration === 'HALF' ? `Half (${leave.halfSession})` : 'Full'}
                                                     </td>
+                                                    <td className="px-4 py-3">
+                                                        <Trash size={12} className="cursor-pointer hover:text-amber-700" onClick={() => handleLeaveDelete(leave)} />
+                                                    </td>
                                                 </tr>
                                             ))}
-                                            {!leavesHistoryFound && (
+                                            {noHistoryData && (
                                                 <tr>
-                                                    <td colSpan={5} className="px-4 py-3">
+                                                    <td colSpan={6} className="px-4 py-3">
                                                         <NoDataSection />
                                                     </td>
                                                 </tr>
