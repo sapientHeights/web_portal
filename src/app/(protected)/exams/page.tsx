@@ -20,13 +20,15 @@ import { useSubjects } from "@/hooks/useSubjects";
 import { useSections } from "@/hooks/useSections";
 import { ExamDBData } from "@/types/exam";
 import { TERM_OPTIONS, EXAM_TYPE_OPTIONS, DEFAULT_MAX_MARKS, EXAM_TYPE_STYLES, SINGLE_MARK_SUBJECTS, SINGLE_MARK_EXAM_TYPE } from "@/lib/examConstants";
-import { BadgePlus, BookOpenCheck, Calendar, ChevronRight, Delete, Dices, Edit, FileBox, FileSpreadsheet, FileText, Filter, GraduationCap, Layers, Layers2, ListPlus, NotebookPen, Pencil, ScrollText, SquarePercent, SquareSigma, StepBack, X } from "lucide-react";
+import { BadgePlus, BookOpenCheck, Calendar, ChevronRight, Delete, Dices, Edit, FileBox, FileSpreadsheet, FileText, Filter, GraduationCap, IdCard, Layers, Layers2, ListPlus, NotebookPen, Pencil, ScrollText, SquarePercent, SquareSigma, StepBack, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import ExamMarksEntryDialog from "@/components/ui/ExamMarksEntryDialog";
 import StdExtraDataDialog from "@/components/ui/StdExtraDataDialog";
 import RadioGroup from "@/components/ui/RadioGroup";
+import { StudentAllDBData } from "@/types/student";
+import ShowAdmitCards from "@/components/ui/ShowAdmitCards";
 
 type ExamComponent = {
     examType: string;
@@ -96,6 +98,7 @@ export default function Exams() {
 
     const [newExamData, setNewExamData] = useState<ExamData>(initialExamData);
     const [examsData, setExamsData] = useState<ExamDBData[]>();
+    const [studentsData, setStudentsData] = useState<StudentAllDBData[]>();
 
     // Class filter applied on top of the already-loaded Exams Data list,
     // used for View Exams and Marks Analysis only. Defaults to "show all".
@@ -127,6 +130,9 @@ export default function Exams() {
 
     const [showStdExtraDataDialog, setShowStdExtraDataDialog] = useState(false);
     const [examFormatForMarksEntry, setExamFormatForMarksEntry] = useState<"Single" | "Multiple">("Multiple");
+
+    const [sectionForAdmitCards, setSectionForAdmitCards]  = useState('');
+    const [termForAdmitCards, setTermForAdmitCards]  = useState('');
 
     const goBack = () => {
         setPageLoading(true);
@@ -215,6 +221,15 @@ export default function Exams() {
             setNewExamData(initialExamData);
             setActiveSession();
             setSectionForTermSheet('');
+        } else if (category === 'admitCards') {
+            if (newExamData.sessionId === '' && newExamData.classId === '' && sectionForAdmitCards === '') {
+                if (showToast) toast.error("Nothing to clear!");
+                return;
+            }
+            setNewExamData(initialExamData);
+            setActiveSession();
+            setSectionForAdmitCards('');
+            setStudentsData([]);
         }
 
         if (showToast) toast.success("Fields cleared!");
@@ -426,6 +441,29 @@ export default function Exams() {
         return EXAM_TYPE_OPTIONS.filter(opt => !used.includes(opt));
     };
 
+    const getAdmitCardsData = async () => {
+        const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/getAdmitCardsData.php`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                sessionId: newExamData.sessionId,
+                classId: newExamData.classId,
+                section: sectionForAdmitCards
+            }),
+        });
+
+        const data = await res.json();
+        if (!data.error) {
+            setStudentsData(data.students);
+            setExamsData(data.exams);
+        }
+        else {
+            toast.error(data.message);
+        }
+    }
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
 
@@ -460,6 +498,12 @@ export default function Exams() {
         }
         else if (category === 'termSheet') {
             if (newExamData.sessionId === '' || newExamData.classId === '' || sectionForTermSheet === '') {
+                toast.error("Please fill all the required data");
+                return;
+            }
+        }
+        else if (category === 'admitCards'){
+            if (newExamData.sessionId === '' || newExamData.classId === '' || sectionForAdmitCards === '') {
                 toast.error("Please fill all the required data");
                 return;
             }
@@ -517,6 +561,9 @@ export default function Exams() {
             }
             else if (category === 'termSheet') {
                 generateTermSheet();
+            }
+            else if (category === 'admitCards') {
+                getAdmitCardsData();
             }
             else {
                 getExamsData();
@@ -652,23 +699,21 @@ export default function Exams() {
                     <Button icon={<Dices />} text="Marks Analysis" onClick={() => handleCategoryClick('analysis')} setGreen={category === 'analysis'} />
                     <Button icon={<FileSpreadsheet />} text="Term Sheet Generation" onClick={() => handleCategoryClick('termSheet')} setGreen={category === 'termSheet'} />
                     <Button icon={<ScrollText />} text="Report Generation" onClick={() => handleCategoryClick('reportGen')} setGreen={category === 'reportGen'} />
+                    <Button icon={<IdCard />} text="Admit Cards Generation" onClick={() => handleCategoryClick('admitCards')} setGreen={category === 'admitCards'} />
                 </div>
             </div>
 
             <div className="max-w-6xl mx-auto bg-gray-50 rounded-4xl shadow-xl p-6 md:p-10 mb-10">
                 <form onSubmit={handleSubmit}>
-                    <FormSection title={category === 'add' ? `Enter Exam Details` : category === 'view' ? 'View Exams' : category === 'analysis' ? 'Analyze Marks' : category === 'reportGen' ? 'Generate Report Cards' : category === 'submitMarks' ? 'Enter Marks' : 'Term Sheet Generation'} icon={category === 'add' ? <BadgePlus /> : category === 'view' ? <BookOpenCheck /> : category === 'analysis' ? <SquareSigma /> : category === 'reportGen' ? <FileText /> : category === 'submitMarks' ? <SquarePercent /> : <FileBox />} margin={true}>
+                    <FormSection title={category === 'add' ? `Enter Exam Details` : category === 'view' ? 'View Exams' : category === 'analysis' ? 'Analyze Marks' : category === 'reportGen' ? 'Generate Report Cards' : category === 'submitMarks' ? 'Enter Marks' : category === 'termSheet' ? 'Term Sheet Generation' : 'Admit Cards Generation'} icon={category === 'add' ? <BadgePlus /> : category === 'view' ? <BookOpenCheck /> : category === 'analysis' ? <SquareSigma /> : category === 'reportGen' ? <FileText /> : category === 'submitMarks' ? <SquarePercent /> : category === 'termSheet' ? <FileBox /> : <IdCard />} margin={true}>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-10 mb-5">
                             <SelectField label="Session" name="sessionId" value={newExamData.sessionId} onChange={handleChange} options={sessions} required />
-                            {(category === 'add' || category === 'submitMarks' || category === 'termSheet' || category === 'reportGen') && (
+                            {(category === 'add' || category === 'submitMarks' || category === 'termSheet' || category === 'reportGen' || category === 'admitCards') && (
                                 <SelectField label="Class" name="classId" value={newExamData.classId} onChange={handleChange} options={classes} required />
                             )}
                             {category === 'add' && (
                                 <SelectField label="Term" name="term" value={newExamData.term} onChange={handleChange} options={TERM_OPTIONS} required />
                             )}
-                            {/* {category === 'reportGen' && (
-                                <SelectField label="Class" name="class" value={classForReport} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setClassForReport(e.target.value)} options={classes} required />
-                            )} */}
                             {category === 'submitMarks' && (
                                 <>
                                     <div className="md:col-span-2">
@@ -690,7 +735,9 @@ export default function Exams() {
                                     <SelectField label="Section" name="section" value={sectionForTermSheet} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSectionForTermSheet(e.target.value)} options={sections} required />
                                 </>
                             )}
-
+                            {category === 'admitCards' && (
+                                <SelectField label="Section" name="section" value={sectionForAdmitCards} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSectionForAdmitCards(e.target.value)} options={sections} required />
+                            )}
                         </div>
                         {category === 'add' && (
                             <TextAreaField label="Term Description" name="desc" value={newExamData.desc} onChange={handleChange} maxLength={200} />
@@ -794,7 +841,7 @@ export default function Exams() {
                                         : category === 'analysis' ? 'Analyze'
                                             : category === 'reportGen' ? 'Generate'
                                                 : category === 'submitMarks' ? 'Get Exams'
-                                                    : 'Generate Term Sheet'
+                                                    : category === 'termSheet' ? 'Generate Term Sheet' : 'Generate Admit Cards'
                             }
                             reset={() => reset(true)}
                         />
@@ -802,7 +849,7 @@ export default function Exams() {
                 </form>
             </div>
 
-            {category != 'reportGen' && examsData && examsData.length > 0 && (
+            {category != 'reportGen' && category != 'admitCards' && examsData && examsData.length > 0 && (
                 <div className="max-w-6xl mx-auto mb-10">
                     <FormSection title="Exams Data" icon={<Layers />} margin={false}>
 
@@ -983,6 +1030,10 @@ export default function Exams() {
                         </div>
                     </FormSection>
                 </div>
+            )}
+
+            {category === 'admitCards' && studentsData && studentsData.length > 0 && (
+                <ShowAdmitCards studentsData={studentsData} examsData={examsData} />
             )}
 
             {enableEdit && selectedExamData && (
