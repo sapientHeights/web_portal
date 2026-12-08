@@ -13,6 +13,7 @@ import * as XLSX from "xlsx";
 import InputField from "@/components/ui/InputField";
 import SelectField from "./SelectField";
 import { useSessions } from "@/hooks/useSessions";
+import ExcelJS from "exceljs";
 
 /* ------------------------------------------------------------------ */
 /*  Constants (per Attendance & Payroll Portal spec)                  */
@@ -140,6 +141,25 @@ type Props = {
 }
 
 type ExcelRow = (string | number | boolean | null | undefined)[];
+
+// For the analysis sheet
+const STATUS_COLORS: Record<string, { bg: string; fg: string }> = {
+    HD:      { bg: "FFA855F7", fg: "FFFFFFFF" }, // purple-500
+    AB:      { bg: "FFEF4444", fg: "FFFFFFFF" }, // red-500
+    "CL/AB": { bg: "FFDC2626", fg: "FFFFFFFF" }, // red-600 (Excel doesn't support CSS gradients cleanly)
+    L:       { bg: "FFF59E0B", fg: "FFFFFFFF" }, // amber-500
+    CL:      { bg: "FF60A5FA", fg: "FFFFFFFF" }, // blue-400
+    PH:      { bg: "FF2DD4BF", fg: "FFFFFFFF" }, // teal-400
+    "W/O":   { bg: "FF9CA3AF", fg: "FFFFFFFF" }, // gray-400
+    P:       { bg: "FFEFF6FF", fg: "FF000000" }, // blue-50
+};
+
+const THIN_BORDER: Partial<ExcelJS.Borders> = {
+    top:    { style: "thin", color: { argb: "FFD1D5DB" } },
+    left:   { style: "thin", color: { argb: "FFD1D5DB" } },
+    bottom: { style: "thin", color: { argb: "FFD1D5DB" } },
+    right:  { style: "thin", color: { argb: "FFD1D5DB" } },
+};
 
 export default function SheetAnalysis({ basicSalaryData }: Props) {
     const router = useRouter();
@@ -1062,6 +1082,108 @@ export default function SheetAnalysis({ basicSalaryData }: Props) {
         }
     }
 
+    // Analysis Sheet Export
+    const handleExportAnalysisExcelJS = async () => {
+        if (employees.length === 0) {
+            toast.error("No data to export");
+            return;
+        }
+
+        const wb = new ExcelJS.Workbook();
+        const ws = wb.addWorksheet("Attendance Analysis");
+
+        // Freeze the label column ("Days", "Punch Time", etc.) so scrolling right keeps it visible
+        ws.views = [{ state: "frozen", xSplit: 1 }];
+
+        const maxCols = Math.max(...employees.map((e) => e.days.length)) + 1;
+
+        employees.forEach((emp) => {
+            // 1. Employee header banner (mirrors the accordion header)
+            const headerRow = ws.addRow([
+                `${emp.name} (Emp Code: ${emp.empCode})  |  Late Days: ${emp.totalLateCount} (${emp.totalLateDuration})  |  Total Half Days: ${emp.totalHalfDay}  |  Net Salary: ₹${emp.netSalary}`,
+            ]);
+            ws.mergeCells(headerRow.number, 1, headerRow.number, maxCols);
+            headerRow.height = 24;
+            const headerCell = headerRow.getCell(1);
+            headerCell.font = { bold: true, size: 11 };
+            headerCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF3F4F6" } };
+            headerCell.alignment = { vertical: "middle", horizontal: "left" };
+
+            // 2. The 8 UI table rows
+            const tableRows: { label: string; values: string[]; type?: "ref" | "calc" | "late" }[] = [
+                { label: "Days",                values: emp.days },
+                { label: "Punch Time",          values: emp.punchTime },
+                { label: "Sheet Status (ref.)", values: emp.sheetStatus,      type: "ref" },
+                { label: "Calculated Status",   values: emp.calculatedStatus, type: "calc" },
+                { label: "In",                  values: emp.inTime },
+                { label: "Out",                 values: emp.outTime },
+                { label: "Total",               values: emp.total },
+                { label: "Late By",             values: emp.lateBy,           type: "late" },
+            ];
+
+            tableRows.forEach(({ label, values, type }) => {
+                const row = ws.addRow([label, ...values]);
+                row.height = 20;
+
+                row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+                    cell.border = THIN_BORDER;
+                    cell.alignment = {
+                        vertical: "middle",
+                        horizontal: colNumber === 1 ? "left" : "center",
+                    };
+
+                    // First column: bold row label
+                    if (colNumber === 1) {
+                        cell.font = { bold: true, size: 10 };
+                        if (type === "calc") {
+                            cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFEFF6FF" } };
+                        }
+                        return;
+                    }
+
+                    const val = String(cell.value ?? "");
+
+                    if (type === "ref") {
+                        cell.font = { color: { argb: "FF9CA3AF" }, size: 10 };
+                    } else if (type === "calc") {
+                        const style = STATUS_COLORS[val];
+                        if (style) {
+                            cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: style.bg } };
+                            cell.font = { bold: true, color: { argb: style.fg }, size: 10 };
+                        }
+                    } else if (type === "late" && val !== "00:00" && val !== "") {
+                        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF59E0B" } };
+                        cell.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 10 };
+                    } else {
+                        cell.font = { size: 10 };
+                    }
+                });
+            });
+
+            // Blank spacer row between employees
+            ws.addRow([]);
+        });
+
+        // Column widths
+        ws.getColumn(1).width = 22;
+        for (let c = 2; c <= maxCols; c++) {
+            ws.getColumn(c).width = 9;
+        }
+
+        // Download file
+        const buffer = await wb.xlsx.writeBuffer();
+        const blob = new Blob([buffer], {
+            type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        const monthName = MONTH_NAMES[Number(sheetMonth) - 1] ?? sheetMonth;
+        a.href = url;
+        a.download = `Attendance_Analysis_${selectedSession}_${monthName}_${sheetYear}.xlsx`;
+        a.click();
+        URL.revokeObjectURL(url);
+    };
+
     const loading = pageLoading || sessionsLoading;
 
     if (loading) return <FullPageLoader />;
@@ -1313,8 +1435,9 @@ export default function SheetAnalysis({ basicSalaryData }: Props) {
                             ))}
                         </div>
 
-                        <div className="mt-2">
+                        <div className="mt-2 flex gap-3">
                             <Button type="button" text="Save All Data" icon={<></>} onClick={handleSaveAllDataModal} setGreen />
+                            <Button type="button" text="Export Analysis to Excel" icon={<></>} onClick={handleExportAnalysisExcelJS} />
                         </div>
 
                     </FormSection>

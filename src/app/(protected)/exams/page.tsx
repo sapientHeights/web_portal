@@ -79,6 +79,7 @@ const emptyItem = (): ExamItem => ({ subjectId: "", examFormat: "Multiple", comp
 // Sentinel value for "no class filter applied" — kept as its own constant so
 // the comparison stays type-safe/searchable rather than a bare magic string
 const ALL_CLASSES = "All";
+const ALL_TERMS = "All";
 
 export default function Exams() {
     const router = useRouter();
@@ -103,6 +104,7 @@ export default function Exams() {
     // Class filter applied on top of the already-loaded Exams Data list,
     // used for View Exams and Marks Analysis only. Defaults to "show all".
     const [classFilterForData, setClassFilterForData] = useState(ALL_CLASSES);
+    const [termFilterForData, setTermFilterForData] = useState(ALL_TERMS);
 
     const [enableEdit, setEnableEdit] = useState(false);
     const [enableDelete, setEnableDelete] = useState(false);
@@ -157,6 +159,7 @@ export default function Exams() {
     // hide everything
     useEffect(() => {
         setClassFilterForData(ALL_CLASSES);
+        setTermFilterForData(ALL_TERMS);
     }, [examsData]);
 
     const handleCategoryClick = (category: string) => {
@@ -671,12 +674,17 @@ export default function Exams() {
         ? Array.from(new Set(examsData.map(exam => exam.classId))).sort()
         : [];
 
-    // Term groups, filtered down to the selected class (or everything, if "All")
+    const availableTermsForFilter = examsData
+        ? Array.from(new Set(examsData.map(exam => exam.name))).sort()
+        : [];
+
+    // Term groups, filtered down to the selected class and term (or everything, if "All")
     const visibleGroupedEntries = groupedExams
         ? Object.entries(groupedExams).filter(([, subjectsMap]) => {
-            if (classFilterForData === ALL_CLASSES) return true;
             const first = Object.values(subjectsMap)[0][0];
-            return first.classId === classFilterForData;
+            const matchesClass = classFilterForData === ALL_CLASSES || first.classId === classFilterForData;
+            const matchesTerm = termFilterForData === ALL_TERMS || first.name === termFilterForData;
+            return matchesClass && matchesTerm;
         })
         : [];
 
@@ -853,180 +861,225 @@ export default function Exams() {
                 <div className="max-w-6xl mx-auto mb-10">
                     <FormSection title="Exams Data" icon={<Layers />} margin={false}>
 
-                        {(category === 'view' || category === 'analysis') && availableClassesForFilter.length > 1 && (
-                            <div className="flex flex-wrap items-center gap-2 mb-5">
-                                <span className="flex items-center gap-1.5 text-xs font-semibold text-gray-500 uppercase tracking-wide mr-1">
-                                    <Filter size={14} />
-                                    Class
-                                </span>
-                                <button
-                                    type="button"
-                                    onClick={() => setClassFilterForData(ALL_CLASSES)}
-                                    className={`px-3.5 py-1.5 rounded-full text-sm font-medium transition-colors ${classFilterForData === ALL_CLASSES
-                                        ? 'bg-indigo-600 text-white shadow-sm'
-                                        : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-100'
-                                        }`}
-                                >
-                                    All
-                                </button>
-                                {availableClassesForFilter.map(cls => (
-                                    <button
-                                        key={cls}
-                                        type="button"
-                                        onClick={() => setClassFilterForData(cls)}
-                                        className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-sm font-medium transition-colors ${classFilterForData === cls
-                                            ? 'bg-indigo-600 text-white shadow-sm'
-                                            : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-100'
-                                            }`}
-                                    >
-                                        <GraduationCap size={13} />
-                                        {cls}
-                                    </button>
-                                ))}
-                            </div>
-                        )}
+                        {(category === 'view' || category === 'analysis') &&
+                            (availableClassesForFilter.length > 1 || availableTermsForFilter.length > 1) && (
+                                <div className="space-y-3 mb-8">
+                                    {availableClassesForFilter.length > 1 && (
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <span className="flex items-center gap-1.5 text-xs font-semibold text-gray-500 uppercase tracking-wide mr-1">
+                                                <Filter size={14} />
+                                                Class
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={() => setClassFilterForData(ALL_CLASSES)}
+                                                className={`px-3.5 py-1.5 rounded-full text-sm font-medium transition-colors ${classFilterForData === ALL_CLASSES
+                                                    ? 'bg-indigo-600 text-white shadow-sm'
+                                                    : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-100'
+                                                    }`}
+                                            >
+                                                All
+                                            </button>
+                                            {availableClassesForFilter.map(cls => (
+                                                <button
+                                                    key={cls}
+                                                    type="button"
+                                                    onClick={() => setClassFilterForData(cls)}
+                                                    className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-sm font-medium transition-colors ${classFilterForData === cls
+                                                        ? 'bg-indigo-600 text-white shadow-sm'
+                                                        : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-100'
+                                                        }`}
+                                                >
+                                                    <GraduationCap size={13} />
+                                                    {cls}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
+
+                                    {availableTermsForFilter.length > 1 && (
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <span className="flex items-center gap-1.5 text-xs font-semibold text-gray-500 uppercase tracking-wide mr-1">
+                                                <Filter size={14} />
+                                                Term
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={() => setTermFilterForData(ALL_TERMS)}
+                                                className={`px-3.5 py-1.5 rounded-full text-sm font-medium transition-colors ${termFilterForData === ALL_TERMS
+                                                    ? 'bg-indigo-600 text-white shadow-sm'
+                                                    : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-100'
+                                                    }`}
+                                            >
+                                                All
+                                            </button>
+                                            {availableTermsForFilter.map(term => (
+                                                <button
+                                                    key={term}
+                                                    type="button"
+                                                    onClick={() => setTermFilterForData(term)}
+                                                    className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-sm font-medium transition-colors ${termFilterForData === term
+                                                        ? 'bg-indigo-600 text-white shadow-sm'
+                                                        : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-100'
+                                                        }`}
+                                                >
+                                                    <ScrollText size={13} />
+                                                    {term}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            )
+                        }
 
                         <div className="space-y-6 max-h-[70vh] overflow-y-auto pr-2">
-                            {visibleGroupedEntries.map(([groupId, subjectsMap]) => {
-                                const subjectEntries = Object.entries(subjectsMap);
-                                const first = subjectEntries[0][1][0];
+                            {visibleGroupedEntries.length === 0 ? (
+                                <p className="text-center text-sm text-gray-500 py-8 italic">
+                                    No exams found for the selected class and term.
+                                </p>
+                            ) : (
+                                visibleGroupedEntries.map(([groupId, subjectsMap]) => {
+                                    const subjectEntries = Object.entries(subjectsMap);
+                                    const first = subjectEntries[0][1][0];
 
-                                return (
-                                    <div key={groupId} className="bg-gray-50 rounded-3xl shadow-lg overflow-hidden">
-                                        {/* Term header bar */}
-                                        <div className="flex flex-wrap items-center justify-between gap-4 bg-linear-to-r from-indigo-100 to-blue-100 px-6 py-4">
-                                            <div className="flex flex-wrap items-center gap-x-8 gap-y-2">
-                                                <div>
-                                                    <p className="text-[11px] font-semibold text-indigo-500 uppercase tracking-wide">Term</p>
-                                                    <p className="font-bold text-gray-800 flex items-center gap-1.5">
-                                                        <ScrollText size={15} />
-                                                        {first.name}
-                                                    </p>
-                                                </div>
-                                                <div>
-                                                    <p className="text-[11px] font-semibold text-indigo-500 uppercase tracking-wide">Session</p>
-                                                    <p className="font-medium text-gray-700">{first.sessionId}</p>
-                                                </div>
-                                                <div>
-                                                    <p className="text-[11px] font-semibold text-indigo-500 uppercase tracking-wide">Class</p>
-                                                    <p className="font-medium text-gray-700 flex items-center gap-1.5">
-                                                        <GraduationCap size={15} />
-                                                        {first.classId}
-                                                    </p>
-                                                </div>
-                                                {first.description && (
+                                    return (
+                                        <div key={groupId} className="bg-gray-50 rounded-3xl shadow-lg overflow-hidden">
+                                            {/* Term header bar */}
+                                            <div className="flex flex-wrap items-center justify-between gap-4 bg-linear-to-r from-indigo-100 to-blue-100 px-6 py-4">
+                                                <div className="flex flex-wrap items-center gap-x-8 gap-y-2">
                                                     <div>
-                                                        <p className="text-[11px] font-semibold text-indigo-500 uppercase tracking-wide">Description</p>
-                                                        <p className="text-gray-600 italic max-w-xs truncate">{first.description}</p>
+                                                        <p className="text-[11px] font-semibold text-indigo-500 uppercase tracking-wide">Term</p>
+                                                        <p className="font-bold text-gray-800 flex items-center gap-1.5">
+                                                            <ScrollText size={15} />
+                                                            {first.name}
+                                                        </p>
+                                                    </div>
+                                                    <div>
+                                                        <p className="text-[11px] font-semibold text-indigo-500 uppercase tracking-wide">Session</p>
+                                                        <p className="font-medium text-gray-700">{first.sessionId}</p>
+                                                    </div>
+                                                    <div>
+                                                        <p className="text-[11px] font-semibold text-indigo-500 uppercase tracking-wide">Class</p>
+                                                        <p className="font-medium text-gray-700 flex items-center gap-1.5">
+                                                            <GraduationCap size={15} />
+                                                            {first.classId}
+                                                        </p>
+                                                    </div>
+                                                    {first.description && (
+                                                        <div>
+                                                            <p className="text-[11px] font-semibold text-indigo-500 uppercase tracking-wide">Description</p>
+                                                            <p className="text-gray-600 italic max-w-xs truncate">{first.description}</p>
+                                                        </div>
+                                                    )}
+                                                </div>
+
+                                                {category === 'view' && (
+                                                    <div className="flex items-center gap-3 bg-white/70 rounded-full px-3 py-1.5 shadow-sm">
+                                                        <button type="button" onClick={() => handleAddSubject(first)} title="Add Subject" className="text-green-600 hover:text-green-700">
+                                                            <ListPlus size={17} />
+                                                        </button>
+                                                        <button type="button" onClick={() => handleEdit(first, true)} title="Edit Term" className="text-gray-500 hover:text-gray-800">
+                                                            <Edit size={16} />
+                                                        </button>
+                                                        <button type="button" onClick={() => handleDelete(first, true)} title="Delete Term" className="text-red-500 hover:text-red-700">
+                                                            <Delete size={16} />
+                                                        </button>
                                                     </div>
                                                 )}
                                             </div>
 
-                                            {category === 'view' && (
-                                                <div className="flex items-center gap-3 bg-white/70 rounded-full px-3 py-1.5 shadow-sm">
-                                                    <button type="button" onClick={() => handleAddSubject(first)} title="Add Subject" className="text-green-600 hover:text-green-700">
-                                                        <ListPlus size={17} />
-                                                    </button>
-                                                    <button type="button" onClick={() => handleEdit(first, true)} title="Edit Term" className="text-gray-500 hover:text-gray-800">
-                                                        <Edit size={16} />
-                                                    </button>
-                                                    <button type="button" onClick={() => handleDelete(first, true)} title="Delete Term" className="text-red-500 hover:text-red-700">
-                                                        <Delete size={16} />
-                                                    </button>
-                                                </div>
-                                            )}
-                                        </div>
-
-                                        {/* Subject / exam-type table */}
-                                        <div className="overflow-x-auto">
-                                            <table className="min-w-full text-sm">
-                                                <thead className="bg-gray-100 text-gray-500 text-xs uppercase tracking-wide">
-                                                    <tr>
-                                                        <th className="px-6 py-2.5 text-left w-40">Subject</th>
-                                                        <th className="px-4 py-2.5 text-left w-32">Exam Type</th>
-                                                        <th className="px-4 py-2.5 text-left w-20">Min</th>
-                                                        <th className="px-4 py-2.5 text-left w-20">Max</th>
-                                                        <th className="px-4 py-2.5 text-left w-32">Date</th>
-                                                        {(category === 'view' || category === 'analysis' || category === 'submitMarks') && (
-                                                            <th className="px-4 py-2.5 text-right w-24">Actions</th>
-                                                        )}
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    {subjectEntries.map(([subjectId, exams], subjectIdx) => (
-                                                        <Fragment key={subjectId}>
-                                                            {exams.map((exam, index) => (
-                                                                <tr
-                                                                    key={exam.id ?? index}
-                                                                    className={`border-t border-gray-100 hover:bg-blue-50/50 transition-colors ${subjectIdx % 2 === 1 ? 'bg-gray-50/60' : ''}`}
-                                                                >
-                                                                    {index === 0 && (
-                                                                        <td
-                                                                            rowSpan={exams.length}
-                                                                            className="px-6 py-3 align-top font-semibold text-gray-800 border-r border-gray-100"
-                                                                        >
-                                                                            <div className="flex items-center gap-2">
-                                                                                <span>{subjectId}</span>
-                                                                                {category === 'view' && exams.length < EXAM_TYPE_OPTIONS.length && !SINGLE_MARK_SUBJECTS.includes(subjectId) && (
-                                                                                    <button
-                                                                                        type="button"
-                                                                                        onClick={() => handleAddType(exam, subjectId, exams.map(e => e.examType))}
-                                                                                        title="Add Exam Type"
-                                                                                        className="text-green-600 hover:text-green-700"
-                                                                                    >
-                                                                                        <ListPlus size={14} />
-                                                                                    </button>
-                                                                                )}
-                                                                            </div>
-                                                                        </td>
-                                                                    )}
-                                                                    <td className="px-4 py-3">
-                                                                        <span className={`inline-block px-2.5 py-1 rounded-full text-xs font-medium ${EXAM_TYPE_STYLES[exam.examType] ?? 'bg-gray-100 text-gray-600'}`}>
-                                                                            {exam.examType || '—'}
-                                                                        </span>
-                                                                    </td>
-                                                                    <td className="px-4 py-3 text-gray-600">{exam.minMarks}</td>
-                                                                    <td className="px-4 py-3 text-gray-600">{exam.maxMarks}</td>
-                                                                    <td className="px-4 py-3 text-gray-500 flex items-center gap-1.5">
-                                                                        <Calendar size={13} className="text-gray-400" />
-                                                                        {new Date(exam.date).toLocaleDateString()}
-                                                                    </td>
-
-                                                                    {category === 'view' && (
+                                            {/* Subject / exam-type table */}
+                                            <div className="overflow-x-auto">
+                                                <table className="min-w-full text-sm">
+                                                    <thead className="bg-gray-100 text-gray-500 text-xs uppercase tracking-wide">
+                                                        <tr>
+                                                            <th className="px-6 py-2.5 text-left w-40">Subject</th>
+                                                            <th className="px-4 py-2.5 text-left w-32">Exam Type</th>
+                                                            <th className="px-4 py-2.5 text-left w-20">Min</th>
+                                                            <th className="px-4 py-2.5 text-left w-20">Max</th>
+                                                            <th className="px-4 py-2.5 text-left w-32">Date</th>
+                                                            {(category === 'view' || category === 'analysis' || category === 'submitMarks') && (
+                                                                <th className="px-4 py-2.5 text-right w-24">Actions</th>
+                                                            )}
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        {subjectEntries.map(([subjectId, exams], subjectIdx) => (
+                                                            <Fragment key={subjectId}>
+                                                                {exams.map((exam, index) => (
+                                                                    <tr
+                                                                        key={exam.id ?? index}
+                                                                        className={`border-t border-gray-100 hover:bg-blue-50/50 transition-colors ${subjectIdx % 2 === 1 ? 'bg-gray-50/60' : ''}`}
+                                                                    >
+                                                                        {index === 0 && (
+                                                                            <td
+                                                                                rowSpan={exams.length}
+                                                                                className="px-6 py-3 align-top font-semibold text-gray-800 border-r border-gray-100"
+                                                                            >
+                                                                                <div className="flex items-center gap-2">
+                                                                                    <span>{subjectId}</span>
+                                                                                    {category === 'view' && exams.length < EXAM_TYPE_OPTIONS.length && !SINGLE_MARK_SUBJECTS.includes(subjectId) && (
+                                                                                        <button
+                                                                                            type="button"
+                                                                                            onClick={() => handleAddType(exam, subjectId, exams.map(e => e.examType))}
+                                                                                            title="Add Exam Type"
+                                                                                            className="text-green-600 hover:text-green-700"
+                                                                                        >
+                                                                                            <ListPlus size={14} />
+                                                                                        </button>
+                                                                                    )}
+                                                                                </div>
+                                                                            </td>
+                                                                        )}
                                                                         <td className="px-4 py-3">
-                                                                            <span className="flex justify-end gap-3">
-                                                                                <button type="button" onClick={() => handleEdit(exam, false)} title="Edit" className="text-gray-500 hover:text-gray-800">
-                                                                                    <Edit size={15} />
-                                                                                </button>
-                                                                                <button type="button" onClick={() => handleDelete(exam)} title="Delete" className="text-red-500 hover:text-red-700">
-                                                                                    <Delete size={15} />
-                                                                                </button>
+                                                                            <span className={`inline-block px-2.5 py-1 rounded-full text-xs font-medium ${EXAM_TYPE_STYLES[exam.examType] ?? 'bg-gray-100 text-gray-600'}`}>
+                                                                                {exam.examType || '—'}
                                                                             </span>
                                                                         </td>
-                                                                    )}
-
-                                                                    {(category === 'analysis' || category === 'submitMarks') && (
-                                                                        <td className="px-4 py-3 text-right">
-                                                                            <button
-                                                                                type="button"
-                                                                                onClick={category === 'analysis' ? () => handleMarksAnalysis(exam) : () => handleMarksEntry(exam)}
-                                                                                title={category === 'analysis' ? 'Analyze' : 'Enter Marks'}
-                                                                                className="text-gray-500 hover:text-indigo-600 inline-flex"
-                                                                            >
-                                                                                <ChevronRight size={17} />
-                                                                            </button>
+                                                                        <td className="px-4 py-3 text-gray-600">{exam.minMarks}</td>
+                                                                        <td className="px-4 py-3 text-gray-600">{exam.maxMarks}</td>
+                                                                        <td className="px-4 py-3 text-gray-500 flex items-center gap-1.5">
+                                                                            <Calendar size={13} className="text-gray-400" />
+                                                                            {new Date(exam.date).toLocaleDateString()}
                                                                         </td>
-                                                                    )}
-                                                                </tr>
-                                                            ))}
-                                                        </Fragment>
-                                                    ))}
-                                                </tbody>
-                                            </table>
+
+                                                                        {category === 'view' && (
+                                                                            <td className="px-4 py-3">
+                                                                                <span className="flex justify-end gap-3">
+                                                                                    <button type="button" onClick={() => handleEdit(exam, false)} title="Edit" className="text-gray-500 hover:text-gray-800">
+                                                                                        <Edit size={15} />
+                                                                                    </button>
+                                                                                    <button type="button" onClick={() => handleDelete(exam)} title="Delete" className="text-red-500 hover:text-red-700">
+                                                                                        <Delete size={15} />
+                                                                                    </button>
+                                                                                </span>
+                                                                            </td>
+                                                                        )}
+
+                                                                        {(category === 'analysis' || category === 'submitMarks') && (
+                                                                            <td className="px-4 py-3 text-right">
+                                                                                <button
+                                                                                    type="button"
+                                                                                    onClick={category === 'analysis' ? () => handleMarksAnalysis(exam) : () => handleMarksEntry(exam)}
+                                                                                    title={category === 'analysis' ? 'Analyze' : 'Enter Marks'}
+                                                                                    className="text-gray-500 hover:text-indigo-600 inline-flex"
+                                                                                >
+                                                                                    <ChevronRight size={17} />
+                                                                                </button>
+                                                                            </td>
+                                                                        )}
+                                                                    </tr>
+                                                                ))}
+                                                            </Fragment>
+                                                        ))}
+                                                    </tbody>
+                                                </table>
+                                            </div>
                                         </div>
-                                    </div>
-                                );
-                            })}
+                                    );
+                                })
+                            )}
                         </div>
                     </FormSection>
                 </div>

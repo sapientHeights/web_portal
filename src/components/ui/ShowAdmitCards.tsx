@@ -246,7 +246,17 @@ export default function ShowAdmitCards({ studentsData, examsData, session }: Pro
             ? termForAdmitCards
             : availableTerms[0] || "";
 
-    const termExams = examsData?.filter((exam) => exam.name === activeTerm) ?? [];
+    const termExams = useMemo(() => {
+        const filtered = examsData?.filter((exam) => exam.name === activeTerm) ?? [];
+        return [...filtered].sort((a, b) => {
+            const timeA = a.date ? new Date(a.date).getTime() : Number.MAX_SAFE_INTEGER;
+            const timeB = b.date ? new Date(b.date).getTime() : Number.MAX_SAFE_INTEGER;
+            return (
+                (isNaN(timeA) ? Number.MAX_SAFE_INTEGER : timeA) -
+                (isNaN(timeB) ? Number.MAX_SAFE_INTEGER : timeB)
+            );
+        });
+    }, [examsData, activeTerm]);
 
     // Sort alphabetically by studentName and assign SHIS/<class>/<01, 02, ...>
     const sortedStudents: StudentWithRoll[] = useMemo(() => {
@@ -434,29 +444,31 @@ export default function ShowAdmitCards({ studentsData, examsData, session }: Pro
             <div className="max-w-6xl mx-auto mb-10">
                 <FormSection title="Students Data" icon={<UsersRound />} margin={false}>
                     <>
-                        <div className="flex justify-between items-center">
-                            <div className="flex flex-wrap items-center gap-2 mb-5">
+                        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center">
+                            <div className="flex flex-col sm:flex-row flex-wrap items-start sm:items-center gap-2 mb-5">
                                 <span className="flex items-center gap-1.5 text-xs font-semibold text-gray-500 uppercase tracking-wide mr-1">
                                     <MousePointerClick size={14} />
                                     Term
                                 </span>
-                                {availableTerms.map(cls => (
-                                    <button
-                                        key={cls}
-                                        type="button"
-                                        onClick={() => setTermForAdmitCards(cls)}
-                                        className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-sm font-medium transition-colors ${activeTerm === cls
-                                            ? 'bg-indigo-600 text-white shadow-sm'
-                                            : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-100'
-                                            }`}
-                                    >
-                                        <GraduationCap size={13} />
-                                        {cls}
-                                    </button>
-                                ))}
+                                <div className="flex gap-2">
+                                    {availableTerms.map(cls => (
+                                        <button
+                                            key={cls}
+                                            type="button"
+                                            onClick={() => setTermForAdmitCards(cls)}
+                                            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-sm font-medium transition-colors ${activeTerm === cls
+                                                ? 'bg-indigo-600 text-white shadow-sm'
+                                                : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-100'
+                                                }`}
+                                        >
+                                            <GraduationCap size={13} />
+                                            {cls}
+                                        </button>
+                                    ))}
+                                </div>
                             </div>
 
-                            <div className="mb-5">
+                            <div className="mb-3 sm:mb-5">
                                 <Button
                                     onClick={handleDownloadAll}
                                     text={isPreparingPrint ? "Preparing Admit Cards..." : "Download all Admit Cards"}
